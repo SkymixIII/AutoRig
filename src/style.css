@@ -295,3 +295,11 @@ details summary { cursor: pointer; font-size: 13px; }
 }
 .warnings li.info { color: var(--accent-2); }
 .warnings li.info::before { content: "✓ "; }
+
+.mocap-preview { position: absolute; right: 12px; bottom: 12px; display: flex; gap: 8px; align-items: flex-end; pointer-events: none; }
+.mocap-preview[hidden] { display: none; }
+.mocap-preview canvas { width: 260px; border-radius: 8px; border: 1px solid var(--line); background: #000; }
+.mocap-preview canvas[hidden] { display: none; }
+.countdown { position: fixed; inset: 0; display: grid; place-items: center; font-size: 120px; font-weight: 800; color: #fff; text-shadow: 0 4px 30px rgba(0,0,0,.6); pointer-events: none; }
+.countdown[hidden] { display: none; }
+.btn.rec.recording { background: var(--bad); border-color: var(--bad); }

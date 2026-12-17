@@ -15,6 +15,7 @@
     "test": "node --test test/*.test.js"
   },
   "dependencies": {
+    "@mediapipe/tasks-vision": "^1.4.0",
     "assimpjs": "^0.0.10",
     "fflate": "^0.8.4",
     "three": "^0.187.0"

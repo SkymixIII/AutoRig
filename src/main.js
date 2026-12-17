@@ -9,6 +9,7 @@ import { buildSkeleton, boneCount, LEVELS } from './rig/skeleton.js';
 import { applyFaceWeights, buildBlendshapes } from './rig/face.js';
 import { captureRest, resetPose, retargetClip, testClip, loadAnimationFile } from './rig/retarget.js';
 import { exportFBX, exportGLB } from './export.js';
+import { setupMocap } from './mocap/ui.js';
 
 const $ = ( id ) => document.getElementById( id );
 const viewer = new Viewer( $( 'view' ) );
@@ -518,7 +519,29 @@ async function generate() {
 
 		try {
 
-			a.clip = retargetClip( a.source, a.sourceClip, rig, { inPlace: $( 'in-place' ).checked } );
+			if ( a.recorded ) {
+
+				// capture : mêmes noms d'os, nouveaux identifiants
+				const tracks = a.clip.tracks.map( ( t ) => {
+
+					const [ uuid, prop ] = t.name.split( '.' );
+					const bone = rig.byName[ a.clip.userData.jointOf[ uuid ] ];
+					if ( ! bone ) return null;
+					const c = t.clone();
+					c.name = `${ bone.uuid }.${ prop }`;
+					return c;
+
+				} ).filter( Boolean );
+				const clip = new THREE.AnimationClip( a.clip.name, a.clip.duration, tracks );
+				clip.userData = { jointOf: Object.fromEntries( rig.bones.map( ( b ) => [ b.uuid, b.userData.joint ] ) ) };
+				a.clip = clip;
+
+			} else {
+
+				a.clip = retargetClip( a.source, a.sourceClip, rig, { inPlace: $( 'in-place' ).checked } );
+
+			}
+
 			state.anims.push( a );
 
 		} catch ( err ) {
@@ -533,6 +556,7 @@ async function generate() {
 	fillWeightBones();
 	fillShapeSliders();
 	$( 'step-test' ).hidden = false;
+	$( 'step-mocap' ).hidden = false;
 	$( 'step-export' ).hidden = false;
 	$( 'step-markers' ).classList.add( 'done' );
 	state.active = null;
@@ -572,6 +596,8 @@ function runSkinWorker( input ) {
 function dropRig() {
 
 	if ( ! state.rig ) return;
+	mocap.stop();
+	$( 'step-mocap' ).hidden = true;
 	hideWeights();
 	viewer.play( null );
 	viewer.showSkeleton( null );
@@ -692,7 +718,7 @@ async function loadAnimations( files ) {
 $( 'in-place' ).addEventListener( 'change', () => {
 
 	if ( ! state.rig ) return;
-	for ( const a of state.anims ) if ( a.loaded ) a.clip = retargetClip( a.source, a.sourceClip, state.rig, { inPlace: $( 'in-place' ).checked } );
+	for ( const a of state.anims ) if ( a.loaded && ! a.recorded ) a.clip = retargetClip( a.source, a.sourceClip, state.rig, { inPlace: $( 'in-place' ).checked } );
 	playSelected();
 
 } );
@@ -947,5 +973,28 @@ function clearList( id ) {
 
 }
 
+// --- Capture de mouvement -----------------------------------------------------------------
+
+const mocap = setupMocap( {
+	$, state, viewer,
+	pauseAnimations: () => {
+
+		$( 'anim-select' ).value = - 1;
+		viewer.play( null );
+		$( 'play' ).textContent = '▶';
+
+	},
+	addClip: ( clip ) => {
+
+		state.anims.push( { label: clip.name, clip, loaded: true, recorded: true } );
+		const sel = $( 'anim-select' );
+		const opt = document.createElement( 'option' );
+		opt.value = state.anims.length - 1;
+		opt.textContent = clip.name;
+		sel.insertBefore( opt, sel.querySelector( 'option[value="-1"]' ) );
+
+	},
+} );
+
 // accès pour les tests automatisés et le débogage
-window.autorig = { state, viewer, generate, openFileSet, loadAnimations, exportFBX, exportGLB, renderMarkers, FileSet };
+window.autorig = { state, viewer, mocap, generate, openFileSet, loadAnimations, exportFBX, exportGLB, renderMarkers, FileSet };

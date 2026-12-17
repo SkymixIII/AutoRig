@@ -31,7 +31,16 @@ accepte directement les animations **Mixamo**.
 5. **Tester** : animation de test intégrée, ou charge des animations Mixamo
    (FBX, « Without Skin » suffit) : elles sont re-ciblées sur ton perso, même
    s'il est en A-pose. Affichage des poids par os et curseurs des blendshapes.
-6. **Exporter** en FBX ou GLB, avec les animations chargées.
+6. **Capture de mouvement** : filme-toi à la webcam, le perso bouge en direct ;
+   « Enregistrer » (compte à rebours de 3 s) crée une animation jouable et
+   exportée avec les autres. Options : doigts (détection des mains),
+   déplacements (hauteur et translation du bassin). Une **2e caméra** posée sur
+   le côté (iPhone en Continuity Camera, webcam USB) est fusionnée avec la 1re
+   et corrige la profondeur ; « Calibrer » (debout, droit, face à la caméra 1)
+   mémorise la pose neutre et oriente la 2e caméra. L'appli conseille d'ajouter
+   cet angle quand un enregistrement contient beaucoup de mouvement vers
+   l'avant / l'arrière.
+7. **Exporter** en FBX ou GLB, avec les animations chargées et enregistrées.
 
 ## Lancer l'appli
 
@@ -109,6 +118,19 @@ existant, mais Mixamo refuse parfois les squelettes qu'il n'a pas créés
   avec alignement des poses de repos (T-pose Mixamo → A-pose du perso…) et mise à
   l'échelle du déplacement des hanches.
 
+## Capture de mouvement : détails
+
+- Détection : MediaPipe Pose (33 points 3D) et Hand Landmarker (21 points par
+  main), en WebAssembly + WebGL, **en local** ; les modèles sont copiés dans
+  `public/vendor/mediapipe` par `npm install` (hors-ligne ensuite).
+- Solveur (`src/mocap/solver.js`) : bassin, colonne et tête par repères
+  complets (torsion comprise), membres et doigts par direction, torsion des
+  mains, filtre One Euro contre le tremblement.
+- Kinect : sur Mac, la Kinect (Xbox 360 / Xbox One) n'apparaît pas comme une
+  webcam et son suivi du squelette n'existe que dans le SDK Windows de
+  Microsoft ; le navigateur ne peut donc pas l'utiliser. N'importe quelle webcam
+  (ou l'iPhone) fait l'affaire.
+
 ## Structure du code
 
 ```
@@ -124,6 +146,7 @@ src/rig/skin.worker.js   Web Worker du skinning
 src/rig/face.js          blendshapes ARKit et poids des os du visage
 src/rig/build.js         préparation du mesh, os Three.js, SkinnedMesh
 src/rig/retarget.js      animations Mixamo, animation de test
+src/mocap/               capture de mouvement (caméras, fusion, solveur, interface)
 src/io/                  import (repris de 3D Converter) et écrivain FBX
 desktop/, scripts/, launchers/, .github/workflows/   même infra que 3D Converter
 ```
