@@ -117,8 +117,10 @@
 			<section class="step" id="step-mocap" hidden>
 				<h2><span class="num">●</span> Capture de mouvement</h2>
 				<p class="hint">Filme-toi à la webcam : le perso bouge en direct, et tu peux enregistrer l'animation. Tout est calculé sur ton ordi, rien n'est envoyé.</p>
-				<div class="row between"><span class="label">Caméra de face</span><select id="cam1" class="grow"></select></div>
-				<div class="row between"><span class="label">2e caméra (côté)</span><select id="cam2" class="grow"><option value="">Aucune</option></select></div>
+				<div class="label">Caméras (coche-en plusieurs : cam du Mac, iPhone, webcam USB…)</div>
+				<ul class="cams" id="cam-list"><li class="hint">Clique « Chercher les caméras ».</li></ul>
+				<button class="btn small ghost" id="cam-refresh">Chercher les caméras</button>
+				<p class="hint">◉ = caméra de face (référence). Les autres se placent sur les côtés ou en biais : plus d'angles = meilleure profondeur. iPhone : Continuity Camera (même identifiant Apple, Wi-Fi et Bluetooth activés), il apparaît dans la liste.</p>
 				<div class="row wrap">
 					<label class="inline"><input type="checkbox" id="mocap-hands" /> Doigts</label>
 					<label class="inline"><input type="checkbox" id="mocap-move" checked /> Déplacements</label>
@@ -152,7 +154,7 @@
 					<span class="small">Idéalement en T-pose ou A-pose, debout, bras écartés du corps.</span>
 				</div>
 				<div class="tip" id="tip" hidden></div>
-				<div class="mocap-preview" id="mocap-preview" hidden><canvas id="mocap-canvas"></canvas><canvas id="mocap-canvas2" hidden></canvas><div class="countdown" id="countdown" hidden></div></div>
+				<div class="mocap-preview" id="mocap-preview" hidden><div class="countdown" id="countdown" hidden></div></div>
 				<div class="busy" id="busy" hidden><div class="spinner"></div><span>Chargement…</span></div>
 			</div>
 		</section>

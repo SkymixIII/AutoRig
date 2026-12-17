@@ -34,12 +34,15 @@ accepte directement les animations **Mixamo**.
 6. **Capture de mouvement** : filme-toi à la webcam, le perso bouge en direct ;
    « Enregistrer » (compte à rebours de 3 s) crée une animation jouable et
    exportée avec les autres. Options : doigts (détection des mains),
-   déplacements (hauteur et translation du bassin). Une **2e caméra** posée sur
-   le côté (iPhone en Continuity Camera, webcam USB) est fusionnée avec la 1re
-   et corrige la profondeur ; « Calibrer » (debout, droit, face à la caméra 1)
-   mémorise la pose neutre et oriente la 2e caméra. L'appli conseille d'ajouter
-   cet angle quand un enregistrement contient beaucoup de mouvement vers
-   l'avant / l'arrière.
+   déplacements (hauteur et translation du bassin). **Plusieurs caméras en même
+   temps** : coche-les dans la liste (cam du MacBook, iPhone via Continuity
+   Camera, webcams USB…) et choisis la caméra de face (◉) ; les autres se
+   placent sur les côtés ou en biais. Leurs points sont fusionnés (chaque caméra
+   est fiable dans son plan image, peu dans l'axe où elle regarde), ce qui
+   corrige la profondeur. « Calibrer » (debout, droit, face à la caméra de face,
+   vu par toutes) mémorise la pose neutre et calcule l'angle de chaque caméra.
+   Avec une seule caméra, l'appli conseille d'ajouter un angle quand un
+   enregistrement contient beaucoup de mouvement vers l'avant / l'arrière.
 7. **Exporter** en FBX ou GLB, avec les animations chargées et enregistrées.
 
 ## Lancer l'appli
@@ -130,6 +133,9 @@ existant, mais Mixamo refuse parfois les squelettes qu'il n'a pas créés
   webcam et son suivi du squelette n'existe que dans le SDK Windows de
   Microsoft ; le navigateur ne peut donc pas l'utiliser. N'importe quelle webcam
   (ou l'iPhone) fait l'affaire.
+- iPhone : Continuity Camera (macOS 13+ / iOS 16+, même identifiant Apple,
+  Wi-Fi et Bluetooth activés). L'iPhone apparaît alors comme une caméra dans
+  Chrome ou Safari, utilisable en même temps que la caméra du Mac.
 
 ## Structure du code
 

@@ -25,28 +25,37 @@ export function setupMocap( ctx ) {
 
 	async function fillCameras() {
 
+		const list = $( 'cam-list' );
 		try {
 
 			const cams = await listCameras();
-			for ( const id of [ 'cam1', 'cam2' ] ) {
+			const checked = new Set( [ ...list.querySelectorAll( 'input[type=checkbox]:checked' ) ].map( ( i ) => i.value ) );
+			const main = list.querySelector( 'input[type=radio]:checked' )?.value;
+			list.innerHTML = '';
+			if ( ! cams.length ) {
 
-				const sel = $( id );
-				const keep = sel.value;
-				sel.querySelectorAll( 'option[data-cam]' ).forEach( ( o ) => o.remove() );
-				cams.forEach( ( c, i ) => {
-
-					const o = document.createElement( 'option' );
-					o.value = c.deviceId;
-					o.dataset.cam = '1';
-					o.textContent = c.label || `Caméra ${ i + 1 }`;
-					sel.appendChild( o );
-
-				} );
-				if ( keep && [ ...sel.options ].some( ( o ) => o.value === keep ) ) sel.value = keep;
+				list.innerHTML = '<li class="hint">Aucune caméra détectée.</li>';
+				return;
 
 			}
 
-			if ( ! cams.length ) status( 'Aucune caméra détectée.' );
+			cams.forEach( ( c, i ) => {
+
+				const li = document.createElement( 'li' );
+				const label = c.label || `Caméra ${ i + 1 }`;
+				const on = checked.size ? checked.has( c.deviceId ) : i === 0;
+				const isMain = main ? main === c.deviceId : i === 0;
+				li.innerHTML = `<input type="checkbox" value="${ c.deviceId }" ${ on ? 'checked' : '' } title="Utiliser cette caméra" />
+					<input type="radio" name="cam-main" value="${ c.deviceId }" ${ isMain ? 'checked' : '' } title="Caméra de face" />
+					<span title="${ label }">${ /iphone/i.test( label ) ? '📱 ' : '📷 ' }${ label }</span>`;
+				li.querySelector( 'input[type=radio]' ).addEventListener( 'change', () => {
+
+					li.querySelector( 'input[type=checkbox]' ).checked = true;
+
+				} );
+				list.appendChild( li );
+
+			} );
 
 		} catch ( e ) {
 
@@ -56,8 +65,23 @@ export function setupMocap( ctx ) {
 
 	}
 
-	$( 'cam1' ).addEventListener( 'focus', fillCameras, { once: true } );
-	$( 'cam2' ).addEventListener( 'focus', fillCameras, { once: true } );
+	$( 'cam-refresh' ).addEventListener( 'click', fillCameras );
+	navigator.mediaDevices?.addEventListener?.( 'devicechange', () => {
+
+		if ( $( 'cam-list' ).querySelector( 'input' ) ) fillCameras();
+
+	} );
+
+	/** Caméras cochées, la caméra de face en premier. */
+	function selectedCameras() {
+
+		const list = $( 'cam-list' );
+		const ids = [ ...list.querySelectorAll( 'input[type=checkbox]:checked' ) ].map( ( i ) => i.value );
+		const main = list.querySelector( 'input[type=radio]:checked' )?.value;
+		if ( main && ids.includes( main ) ) return [ main, ...ids.filter( ( i ) => i !== main ) ];
+		return ids;
+
+	}
 
 	$( 'mocap-start' ).addEventListener( 'click', async () => {
 
@@ -73,20 +97,28 @@ export function setupMocap( ctx ) {
 		status( 'Chargement de la détection du corps…' );
 		try {
 
-			if ( ! $( 'cam1' ).querySelector( 'option[data-cam]' ) ) await fillCameras();
-			const ids = [ $( 'cam1' ).value || undefined ];
-			if ( $( 'cam2' ).value && $( 'cam2' ).value !== $( 'cam1' ).value ) ids.push( $( 'cam2' ).value );
+			if ( ! $( 'cam-list' ).querySelector( 'input' ) ) await fillCameras();
+			let ids = selectedCameras();
+			if ( ! ids.length ) ids = [ undefined ];
 			ctx.pauseAnimations();
 			solver = prepareSolver( state.rig );
 			await session.start( ids, { hands: $( 'mocap-hands' ).checked } );
-			$( 'mocap-preview' ).hidden = false;
-			$( 'mocap-canvas2' ).hidden = ids.length < 2;
+			const preview = $( 'mocap-preview' );
+			preview.querySelectorAll( 'canvas' ).forEach( ( c ) => c.remove() );
+			session.cameras.forEach( ( cam ) => {
+
+				cam.canvas = document.createElement( 'canvas' );
+				preview.insertBefore( cam.canvas, $( 'countdown' ) );
+
+			} );
+			preview.hidden = false;
+			if ( session.failed.length ) ids = ids.slice( 0, session.cameras.length );
 			$( 'mocap-start' ).textContent = 'Arrêter la caméra';
 			$( 'mocap-calib' ).disabled = false;
 			$( 'mocap-rec' ).disabled = false;
 			status( ids.length > 1
-				? 'Deux caméras : mets-toi debout face à la 1re, visible par les deux, puis clique « Calibrer ».'
-				: 'Recule pour être vu en entier, tiens-toi droit face à la caméra et clique « Calibrer ». Astuce : une 2e caméra sur le côté (iPhone, webcam USB) améliore les mouvements vers l\'avant / l\'arrière.' );
+				? `${ ids.length } caméras : mets-toi debout face à la caméra de face, visible par toutes, puis clique « Calibrer » (obligatoire pour orienter les autres caméras).`
+				: ( session.failed.length ? `Une caméra n'a pas démarré (${ session.failed[ 0 ] }). ` : '' ) + 'Recule pour être vu en entier, tiens-toi droit face à la caméra et clique « Calibrer ». Astuce : une 2e caméra sur le côté (iPhone, webcam USB) améliore les mouvements vers l\'avant / l\'arrière.' );
 
 		} catch ( e ) {
 
@@ -109,7 +141,7 @@ export function setupMocap( ctx ) {
 		try {
 
 			const r = await session.calibrate( 2000 );
-			status( `Calibré (${ r.frames } images${ r.cameras > 1 ? ', 2e caméra orientée' : '' }). Clique « Enregistrer » quand tu es prêt.` );
+			status( `Calibré (${ r.frames } images${ r.cameras > 1 ? `, ${ r.cameras - 1 } caméra(s) orientée(s) : ${ r.angles.map( ( a ) => a + '°' ).join( ', ' ) }` : '' }). Clique « Enregistrer » quand tu es prêt.` );
 
 		} catch ( e ) {
 
@@ -221,7 +253,7 @@ export function setupMocap( ctx ) {
 		ctx.addClip( clip );
 		const fps = Math.round( times.length / times[ times.length - 1 ] );
 		let msg = `« ${ clip.name } » enregistrée : ${ clip.duration.toFixed( 1 ) } s à ${ fps } i/s, ajoutée aux animations (et à l'export).`;
-		if ( session.cameras.length < 2 && depthSpread > 0.35 ) msg += ' Beaucoup de mouvement vers l\'avant / l\'arrière : une 2e caméra placée sur le côté donnerait un résultat plus juste pour ce type de geste.';
+		if ( session.cameras.length < 2 && depthSpread > 0.35 ) msg += ' Beaucoup de mouvement vers l\'avant / l\'arrière : ajoute une 2e caméra sur le côté (iPhone ou autre) pour un résultat plus juste sur ce type de geste.';
 		status( msg );
 
 	}
@@ -244,10 +276,11 @@ export function setupMocap( ctx ) {
 
 		session.cameras.forEach( ( cam, i ) => {
 
-			const canvas = $( i === 0 ? 'mocap-canvas' : 'mocap-canvas2' );
+			const canvas = cam.canvas;
+			if ( ! canvas ) return;
 			const v = cam.video;
 			if ( ! v.videoWidth ) return;
-			const w = 320;
+			const w = 300;
 			const h = Math.round( w * v.videoHeight / v.videoWidth );
 			if ( canvas.width !== w || canvas.height !== h ) {
 

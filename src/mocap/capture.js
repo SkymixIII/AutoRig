@@ -146,12 +146,31 @@ export class MocapSession extends EventTarget {
 
 	}
 
+	/** Démarre une ou plusieurs caméras (la première = caméra de face). */
 	async start( deviceIds, { hands = false, delegate = 'GPU' } = {} ) {
 
 		this.stop();
 		this.withHands = hands;
-		this.cameras = deviceIds.map( ( id, i ) => new CameraView( id, i ) );
-		for ( const c of this.cameras ) await c.start( delegate );
+		this.failed = [];
+		const cams = deviceIds.map( ( id, i ) => new CameraView( id, i ) );
+		this.cameras = [];
+		for ( const c of cams ) {
+
+			try {
+
+				await c.start( delegate );
+				this.cameras.push( c );
+
+			} catch ( e ) {
+
+				// une caméra secondaire indisponible (iPhone qui se déconnecte…) n'empêche pas le reste
+				c.stop();
+				if ( c.index === 0 ) throw e;
+				this.failed.push( e.message || String( e ) );
+
+			}
+
+		}
 		if ( hands ) this.cameras[ 0 ].hands = await createLandmarker( 'hands', delegate );
 		this.filter.reset();
 		this.running = true;
@@ -243,14 +262,19 @@ export class MocapSession extends EventTarget {
 	async calibrate( duration = 2000 ) {
 
 		const samples = [];
-		const views2 = [];
+		const pairs = this.cameras.map( () => [] ); // pour chaque caméra : [points cam 1, points cam k]
 		const t0 = performance.now();
 		await new Promise( ( resolve ) => {
 
 			const on = ( e ) => {
 
 				if ( e.pose ) samples.push( e );
-				if ( this.cameras[ 1 ] && this.cameras[ 0 ].last && this.cameras[ 1 ].last ) views2.push( [ this.cameras[ 0 ].last.world, this.cameras[ 1 ].last.world ] );
+				const ref = this.cameras[ 0 ].last;
+				this.cameras.forEach( ( c, k ) => {
+
+					if ( k > 0 && ref && c.last ) pairs[ k ].push( [ ref.world, c.last.world ] );
+
+				} );
 				if ( performance.now() - t0 > duration ) {
 
 					this.removeEventListener( 'frame', on );
@@ -266,11 +290,13 @@ export class MocapSession extends EventTarget {
 
 		if ( ! samples.length ) throw new Error( 'Personne n\'a été détecté pendant la calibration.' );
 
-		// 2e caméra : angle de lacet qui aligne ses points sur ceux de la 1re
-		if ( this.cameras[ 1 ] && views2.length ) {
+		// autres caméras : angle de lacet qui aligne leurs points sur ceux de la caméra de face
+		const angles = [];
+		this.cameras.forEach( ( cam, k ) => {
 
+			if ( k === 0 ) return;
 			let s = 0, c = 0;
-			for ( const [ a, b ] of views2 ) for ( let i = 11; i < 33; i ++ ) {
+			for ( const [ a, b ] of pairs[ k ] ) for ( let i = 11; i < 33; i ++ ) {
 
 				if ( a[ i ].v < 0.5 || b[ i ].v < 0.5 ) continue;
 				// b est déjà tourné de l'ancien lacet : on cherche la correction
@@ -279,9 +305,10 @@ export class MocapSession extends EventTarget {
 
 			}
 
-			this.cameras[ 1 ].yaw += Math.atan2( s, c );
+			if ( s || c ) cam.yaw += Math.atan2( s, c );
+			angles.push( Math.round( THREE.MathUtils.radToDeg( cam.yaw ) ) );
 
-		}
+		} );
 
 		const last = samples.slice( - Math.max( 1, Math.floor( samples.length / 2 ) ) );
 		const avg = ( key ) => {
@@ -301,7 +328,7 @@ export class MocapSession extends EventTarget {
 			x0: roots.reduce( ( a, r ) => a + r.hipX, 0 ) / roots.length,
 		} : null;
 		this.filter.reset();
-		return { frames: samples.length, cameras: this.cameras.length };
+		return { frames: samples.length, cameras: this.cameras.length, angles };
 
 	}
 

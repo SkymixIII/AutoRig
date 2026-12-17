@@ -303,3 +303,10 @@ details summary { cursor: pointer; font-size: 13px; }
 .countdown { position: fixed; inset: 0; display: grid; place-items: center; font-size: 120px; font-weight: 800; color: #fff; text-shadow: 0 4px 30px rgba(0,0,0,.6); pointer-events: none; }
 .countdown[hidden] { display: none; }
 .btn.rec.recording { background: var(--bad); border-color: var(--bad); }
+
+.cams { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; }
+.cams li { display: flex; align-items: center; gap: 8px; font-size: 13px; padding: 4px 6px; border-radius: 6px; border: 1px solid var(--line); }
+.cams li.hint { border: 0; padding: 0; }
+.cams li span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cams input[type=radio] { margin: 0; }
+.mocap-preview canvas { width: 220px; }
