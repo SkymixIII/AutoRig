@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="fr">
+<head>
+	<meta charset="utf-8" />
+	<meta name="viewport" content="width=device-width, initial-scale=1" />
+	<title>AutoRig — rigging automatique compatible Mixamo</title>
+	<link rel="stylesheet" href="./src/style.css" />
+</head>
+<body>
+	<header class="topbar">
+		<div class="brand">
+			<span class="logo">✦</span>
+			<div>
+				<h1>AutoRig</h1>
+				<p>Place les repères sur ton perso : squelette, skinning et visage sont générés automatiquement.</p>
+			</div>
+		</div>
+		<div class="toggles">
+			<label><input type="checkbox" id="show-skeleton" checked /> Squelette</label>
+			<label><input type="checkbox" id="show-markers" checked /> Repères</label>
+			<label><input type="checkbox" id="wire" /> Fil de fer</label>
+		</div>
+	</header>
+
+	<main class="layout">
+		<aside class="side">
+			<!-- 1. Modèle -->
+			<section class="step" id="step-model">
+				<h2><span class="num">1</span> Modèle</h2>
+				<div class="row">
+					<label class="btn primary">Ouvrir un modèle…<input type="file" id="file-input" multiple hidden /></label>
+					<label class="btn ghost">Dossier…<input type="file" id="dir-input" webkitdirectory multiple hidden /></label>
+				</div>
+				<div class="filename" id="model-name">Aucun modèle (GLB, FBX, OBJ, DAE, USDZ…)</div>
+				<div class="stats" id="model-stats"></div>
+				<div class="sub" id="orient-box" hidden>
+					<div class="label">Le perso doit être debout et regarder vers toi en vue de face :</div>
+					<div class="row wrap">
+						<button class="btn small" data-rot="x">↻ X 90°</button>
+						<button class="btn small" data-rot="y">↻ Y 90°</button>
+						<button class="btn small" data-rot="z">↻ Z 90°</button>
+						<button class="btn small ghost" id="orient-reset">Réinitialiser</button>
+					</div>
+				</div>
+				<ul class="warnings" id="model-warnings"></ul>
+			</section>
+
+			<!-- 2. Options -->
+			<section class="step" id="step-options">
+				<h2><span class="num">2</span> Type de rig</h2>
+				<div class="label">Niveau de détail du squelette</div>
+				<div class="choices" id="level">
+					<label><input type="radio" name="level" value="light" /> <b>Léger</b> <span>25 os, sans doigts</span></label>
+					<label><input type="radio" name="level" value="standard" checked /> <b>Standard Mixamo</b> <span>65 os, noms et hiérarchie Mixamo</span></label>
+					<label><input type="radio" name="level" value="detailed" /> <b>Détaillé</b> <span>65 os + 8 os de twist (bras, jambes)</span></label>
+				</div>
+				<div class="label">Visage</div>
+				<div class="choices" id="face">
+					<label><input type="radio" name="face" value="none" /> <b>Aucun</b></label>
+					<label><input type="radio" name="face" value="blendshapes" checked /> <b>Blendshapes</b> <span>24 shape keys ARKit (Blender, Unity, Unreal…)</span></label>
+					<label><input type="radio" name="face" value="bones" /> <b>Os du visage</b> <span>mâchoire, paupières, sourcils, lèvres, joues</span></label>
+				</div>
+				<div class="row between">
+					<span class="label">Qualité du skinning</span>
+					<select id="quality">
+						<option value="96">Rapide</option>
+						<option value="128" selected>Normale</option>
+						<option value="192">Fine (doigts serrés)</option>
+					</select>
+				</div>
+				<div class="count" id="bone-count"></div>
+			</section>
+
+			<!-- 3. Repères -->
+			<section class="step" id="step-markers">
+				<h2><span class="num">3</span> Repères</h2>
+				<p class="hint">Choisis un repère puis clique dessus sur le modèle (vue de face). Le point est placé au cœur du membre, pas à la surface.</p>
+				<ul class="markers" id="markers"></ul>
+				<div class="row wrap">
+					<label class="inline"><input type="checkbox" id="mirror" checked /> Symétrie</label>
+					<button class="btn small" id="auto-place">Placement auto</button>
+					<button class="btn small ghost" id="clear-markers">Effacer</button>
+				</div>
+				<div class="row wrap">
+					<button class="btn small ghost" data-view="front">Vue de face</button>
+					<button class="btn small ghost" data-view="side">Vue de profil</button>
+					<button class="btn small ghost" data-view="3/4">Vue 3/4</button>
+				</div>
+				<button class="btn primary wide" id="generate" disabled>Générer le rig</button>
+				<div class="progress" id="progress" hidden><div class="bar"></div><span></span></div>
+			</section>
+
+			<!-- 4. Tester -->
+			<section class="step" id="step-test" hidden>
+				<h2><span class="num">4</span> Tester</h2>
+				<div class="row">
+					<select id="anim-select" class="grow"></select>
+					<button class="btn small" id="play">⏸</button>
+				</div>
+				<div class="row wrap">
+					<label class="btn small">Charger une animation Mixamo…<input type="file" id="anim-input" accept=".fbx,.glb,.gltf" multiple hidden /></label>
+					<label class="inline"><input type="checkbox" id="in-place" /> Sur place</label>
+				</div>
+				<p class="hint">Sur mixamo.com : télécharge l'animation en FBX (« Without Skin » suffit), puis charge-la ici.</p>
+				<div class="row between">
+					<label class="inline"><input type="checkbox" id="show-weights" /> Poids de l'os</label>
+					<select id="weight-bone"></select>
+				</div>
+				<details id="shapes-box" hidden>
+					<summary>Blendshapes du visage</summary>
+					<div class="sliders" id="shape-sliders"></div>
+				</details>
+				<ul class="warnings" id="rig-warnings"></ul>
+			</section>
+
+			<!-- 5. Export -->
+			<section class="step" id="step-export" hidden>
+				<h2><span class="num">5</span> Exporter</h2>
+				<label class="inline"><input type="checkbox" id="export-anims" checked /> Inclure les animations chargées</label>
+				<div class="row">
+					<button class="btn primary grow" id="export-fbx">Télécharger FBX</button>
+					<button class="btn primary grow" id="export-glb">Télécharger GLB</button>
+				</div>
+				<p class="hint">FBX : Blender, Unity, Unreal, Maya. GLB : Blender, Godot, Three.js, Unity (glTFast). Shape keys et squelette « mixamorig: » dans les deux.</p>
+			</section>
+		</aside>
+
+		<section class="stage">
+			<div class="view" id="view">
+				<div class="drop-hint" id="drop-hint">
+					<div class="drop-icon">⇩</div>
+					<strong>Dépose ton personnage ici</strong>
+					<span>GLB, glTF, FBX, OBJ + MTL, DAE, USDZ, 3DS, PLY, STL…</span>
+					<span class="small">Idéalement en T-pose ou A-pose, debout, bras écartés du corps.</span>
+				</div>
+				<div class="tip" id="tip" hidden></div>
+				<div class="busy" id="busy" hidden><div class="spinner"></div><span>Chargement…</span></div>
+			</div>
+		</section>
+	</main>
+
+	<div class="drop-overlay" id="drop-overlay" hidden><div>Lâche pour charger le modèle</div></div>
+
+	<script type="module" src="./src/main.js"></script>
+</body>
+</html>

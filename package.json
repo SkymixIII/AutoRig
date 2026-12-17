@@ -1,0 +1,25 @@
+{
+  "name": "autorig",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Auto-rigging dans le navigateur : repères sur le mesh, squelette compatible Mixamo, skinning automatique, visage en os ou blendshapes, export FBX / GLB",
+  "scripts": {
+    "postinstall": "node scripts/copy-vendor.mjs",
+    "predev": "node scripts/copy-vendor.mjs",
+    "dev": "vite",
+    "prebuild": "node scripts/copy-vendor.mjs",
+    "build": "vite build",
+    "preview": "vite preview",
+    "build:exe": "npm run build && node scripts/build-exe.mjs",
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "assimpjs": "^0.0.10",
+    "fflate": "^0.8.4",
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "vite": "^8.4.4"
+  }
+}
