@@ -30,6 +30,8 @@ const state = {
 	job: 0,
 };
 
+const pickMaterial = new THREE.MeshBasicMaterial( { side: THREE.DoubleSide } );
+
 const options = () => ( {
 	level: document.querySelector( 'input[name="level"]:checked' ).value,
 	face: document.querySelector( 'input[name="face"]:checked' ).value,
@@ -203,7 +205,12 @@ function prepare( autoPlace = false ) {
 	state.prepared = prepared;
 	state.geometry = concatGeometry( prepared.meshes );
 	state.sampler = new MeshSampler( state.geometry.positions );
-	viewer.setModel( prepared.group, prepared.meshes );
+	// meshes de picking double face : le rayon doit voir la face d'ENTRÉE et
+	// la face de SORTIE du membre pour placer le repère au milieu de l'épaisseur
+	// (avec des matériaux simple face, Three.js ignore les faces arrière).
+	state.pickMeshes = prepared.meshes.map( ( m ) => new THREE.Mesh( m.geometry, pickMaterial ) );
+	state.pickMeshes.forEach( ( m ) => m.updateMatrixWorld( true ) );
+	viewer.setModel( prepared.group, state.pickMeshes );
 	viewer.frame( 'front' );
 	applyWireframe();
 
@@ -349,8 +356,16 @@ viewer.addEventListener( 'pick', ( e ) => {
 
 	if ( ! state.active || ! e.hits.length ) return;
 	const lm = landmarkById[ state.active ];
-	const p = pointFromHits( e.hits, e.ray, lm.depth );
-	if ( ! p ) return;
+	let p = pointFromHits( e.hits, e.ray, lm.depth );
+	if ( ! p ) {
+
+		// une seule surface touchée (mesh ouvert) : milieu de l'épaisseur locale
+		p = e.hits[ 0 ].point.clone();
+		const r = 0.015 * state.sampler.height;
+		const range = state.sampler.depthRange( p.x, p.y, r, r );
+		if ( range && Math.abs( e.ray.direction.z ) > 0.7 ) p.z = ( range[ 0 ] + range[ 1 ] ) / 2;
+
+	}
 	setLandmark( lm.id, p );
 	if ( $( 'mirror' ).checked && lm.mirror ) setLandmark( lm.mirror, mirrorPoint( p, state.sampler.centerX ) );
 	state.active = null;
@@ -484,7 +499,7 @@ async function generate() {
 	captureRest( rig );
 	state.rig = rig;
 	state.rigStale = false;
-	viewer.setModel( rig.root, state.prepared.meshes );
+	viewer.setModel( rig.root, state.pickMeshes );
 	viewer.showSkeleton( rig.bones );
 	viewer.setSkeletonVisible( $( 'show-skeleton' ).checked );
 	applyWireframe();
@@ -562,7 +577,7 @@ function dropRig() {
 	viewer.showSkeleton( null );
 	state.rig.skinned.forEach( ( m ) => m.geometry.dispose() );
 	state.rig = null;
-	if ( state.prepared ) viewer.setModel( state.prepared.group, state.prepared.meshes );
+	if ( state.prepared ) viewer.setModel( state.prepared.group, state.pickMeshes );
 	$( 'step-test' ).hidden = true;
 	$( 'step-export' ).hidden = true;
 	$( 'step-markers' ).classList.remove( 'done' );

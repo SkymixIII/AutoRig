@@ -44,19 +44,20 @@ export function pointFromHits( hits, ray, depth ) {
 	const first = hits[ 0 ];
 	if ( depth === 'surface' ) return first.point.clone();
 
+	// sortie de la partie du corps : première face orientée dans le sens du rayon
 	const n = new THREE.Vector3();
 	for ( let i = 1; i < hits.length; i ++ ) {
 
 		const h = hits[ i ];
-		if ( h.distance - first.distance < 1e-6 ) continue;
-		if ( ! h.face ) continue;
+		if ( h.distance - first.distance < 1e-6 || ! h.face ) continue;
 		n.copy( h.face.normal ).transformDirection( h.object.matrixWorld );
-		// sortie de la partie du corps : face orientée dans le sens du rayon
 		if ( n.dot( ray.direction ) > 0 ) return first.point.clone().lerp( h.point, 0.5 );
 
 	}
 
-	return first.point.clone();
+	// normales peu fiables (mesh retourné, non fermé…) : on prend la face suivante
+	if ( hits.length > 1 ) return first.point.clone().lerp( hits[ 1 ].point, 0.5 );
+	return null;
 
 }
 
